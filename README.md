@@ -6,7 +6,7 @@ A fork of [Folio](https://github.com/omacom/folio), Omarchy's file manager, that
 
 | Feature | How it works |
 |---|---|
-| **3D preview for `.glb` / `.gltf`** | Press Space, or select a model with the preview pane open: the model turns in Qt Quick 3D. Drag to orbit, scroll to zoom, double-click to frame it again; its size shows in metres underneath. The file is read on a background thread with a spinner and progress bar, so the window never freezes, and stepping quickly through a folder skips the models you only pass over. The **i** button shows what the file says about itself: generator, copyright, glTF version, custom extras, extensions, and its vertex, triangle, mesh, material, texture and animation counts. |
+| **3D preview for `.glb` / `.gltf`** | Press Space, or select a model with the preview pane open: the model turns in Qt Quick 3D. Drag to orbit, scroll to zoom, double-click to frame it again; its size shows in metres underneath. The file is read on a background thread with a spinner and progress bar, so the window never freezes, and stepping quickly through a folder skips the models you only pass over. In the details pane, the facts under the model list what the file says about itself: size, generator, copyright, glTF version, custom extras (nested blocks split into rows), extensions, and its vertex, triangle, mesh, material, texture and animation counts. |
 | **Preview next to the list** | The list view (Ctrl+2) gets the same details pane the column view has: picture, first lines of text, facts and the Open button for the selected item. **Ctrl+I** shows or hides it, its edge drags to any width. |
 | **Resizable sidebar** | Drag the line between sidebar and files. Double-click any of these lines to reset. Widths are remembered. |
 | **Pinned folders first** | Pinned folders sit at the top of the sidebar, above Home's own folders. The keyboard cursor stays on its row when pins come and go. |
@@ -48,7 +48,7 @@ All in `~/.config/folio/folio.conf` under `[General]`; the window writes the wid
 
 | Path | Change |
 |---|---|
-| `src/ModelPreview.qml` | The 3D viewer: orbit camera, spinner, details box |
+| `src/ModelPreview.qml` | The 3D viewer: orbit camera, spinner, model details for the facts |
 | `src/modelloader.cpp`, `src/third_party/cgltf.h` | Background glTF/GLB reader ([cgltf](https://github.com/jkuhlmann/cgltf), MIT): cancellable, reports progress and metadata |
 | `src/previewer.cpp`, `src/PreviewWindow.qml`, `src/PreviewPane.qml` | Models get the `model` viewer, in the Space preview and the details pane |
 | `src/FolderPane.qml` | Preview pane beside the list, Ctrl+I |
