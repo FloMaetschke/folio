@@ -1,3 +1,67 @@
+# Folio, with a few extras
+
+A fork of [Folio](https://github.com/omacom/folio), Omarchy's file manager, that adds what was missing for day-to-day use: **3D previews of glTF/GLB models, a preview pane next to the list, a resizable sidebar, pinned folders on top, an always-visible scroll bar and its own text size.** Everything else is upstream Folio, kept close to `omacom/folio` so updates rebase cleanly.
+
+## What's new
+
+| Feature | How it works |
+|---|---|
+| **3D preview for `.glb` / `.gltf`** | Press Space, or select a model with the preview pane open: the model turns in Qt Quick 3D. Drag to orbit, scroll to zoom, double-click to frame it again; its size shows in metres underneath. Image-based lighting, both sides of every triangle drawn, so scans and generated meshes read whole. |
+| **Preview next to the list** | The list view (Ctrl+2) gets the same details pane the column view has: picture, first lines of text, facts and the Open button for the selected item. **Ctrl+I** shows or hides it, its edge drags to any width. |
+| **Resizable sidebar** | Drag the line between sidebar and files. Double-click any of these lines to reset. Widths are remembered. |
+| **Pinned folders first** | Pinned folders sit at the top of the sidebar, above Home's own folders. The keyboard cursor stays on its row when pins come and go. |
+| **Scroll bar always visible** | Shown whenever there is something to scroll, not only while scrolling or hovering. |
+| **Own text size** | `textSize=` in `~/.config/folio/folio.conf` sets Folio's size independently of the shell, so a large bar doesn't mean a huge file manager. |
+
+## Install
+
+```bash
+sudo pacman -S --needed qt6-quick3d        # for the 3D preview
+git clone -b anpassungen https://github.com/FloMaetschke/folio
+cd folio && bin/build && bin/test
+sudo install -m 755 build/folio /usr/local/bin/folio
+```
+
+`/usr/local/bin` comes before `/usr/bin` in the path, so Omarchy's launchers (Super+Shift+F) and folder links pick up the fork while the packaged Folio stays installed. To route "show in folder" and file dialogs to it as well, point the D-Bus services at it:
+
+```bash
+mkdir -p ~/.local/share/dbus-1/services
+for f in /usr/share/dbus-1/services/*folio*; do
+  sed 's#/usr/bin/folio#/usr/local/bin/folio#' "$f" > ~/.local/share/dbus-1/services/$(basename "$f")
+done
+```
+
+To go back, remove `/usr/local/bin/folio` and those service files.
+
+## Settings
+
+All in `~/.config/folio/folio.conf` under `[General]`; the window writes the widths itself when you drag.
+
+| Key | Meaning | Default |
+|---|---|---|
+| `textSize` | Text size in the shell's pixels (12 = Omarchy's default) | the shell's `[font] base-size` |
+| `sidebarWidth` | Sidebar width in pixels, 0 = automatic | 0 |
+| `listPreview` | Preview pane next to the list | true |
+| `listPreviewWidth` | Its width in pixels, 0 = automatic | 0 |
+
+## Where the changes live
+
+| Path | Change |
+|---|---|
+| `src/ModelPreview.qml` | The 3D viewer (optional resource, like the PDF and media viewers) |
+| `src/previewer.cpp`, `src/PreviewWindow.qml`, `src/PreviewPane.qml` | Models get the `model` viewer, in the Space preview and the details pane |
+| `src/FolderPane.qml` | Preview pane beside the list, Ctrl+I |
+| `src/FolioSplitter.qml`, `src/Main.qml` | Draggable dividers, remembered widths |
+| `src/Sidebar.qml` | Pinned section above Home |
+| `src/FolioScrollBar.qml` | Scroll bar always shown |
+| `src/theme.cpp` | `textSize` setting |
+
+Known limits: Draco-compressed models don't load (Qt's assimp importer can't read them), and model animations don't play.
+
+The upstream README follows.
+
+---
+
 # Files
 
 ![Files showing a folder of photos in the grid](docs/grid.png)
