@@ -64,6 +64,7 @@ Rectangle {
     // folder, so its permissions are read again here.
     Connections {
         target: pane.folderPane ? pane.folderPane.paneFileOps : null
+        ignoreUnknownSignals: true
         function onModesChanged(paths) { if (pane.hasItem && paths.includes(pane.item.path)) pane.describe() }
     }
 
@@ -133,13 +134,24 @@ Rectangle {
                     source: big.sourceFor(modelData)
                 }
             }
+            // A glTF model turns around in place of a picture, once the
+            // cursor rests on it (models can be large to read).
+            Loader {
+                id: model3d
+                anchors.fill: parent
+                readonly property bool isModel: pane.hasItem && !pane.isDir && !pane.invalidLink && /\.(glb|gltf)$/i.test(pane.item.path || "")
+                active: isModel && big.rested === pane.item.path
+                source: active ? "qrc:/FolioUI/ModelPreview.qml" : ""
+                onLoaded: item.source = Qt.binding(() => model3d.isModel
+                    ? "file://" + pane.item.path.split("/").map(encodeURIComponent).join("/") : "")
+            }
             Item {
                 id: big
                 anchors.fill: parent
                 // As many pixels as it's drawn with, in steps, so resizing
                 // the window doesn't read it again at every width.
                 readonly property int pixels: Math.min(8192, Math.ceil(Math.max(width, height) * Screen.devicePixelRatio / 512) * 512)
-                readonly property bool shown: pane.hasItem && !pane.isDir && !pane.listed && !pane.pluginItem && !pane.invalidLink
+                readonly property bool shown: pane.hasItem && !pane.isDir && !pane.listed && !pane.pluginItem && !pane.invalidLink && !model3d.isModel
                 // The file the cursor last rested on, and those read ahead.
                 property string rested: ""
                 property var ahead: []
@@ -270,7 +282,7 @@ Rectangle {
             Glyph {
                 objectName: "heroGlyph"
                 anchors.centerIn: parent
-                visible: pane.hasItem && !pane.listed
+                visible: pane.hasItem && !pane.listed && !(model3d.isModel && model3d.status === Loader.Ready)
                          && (!big.shown || (big.failed && quick.status !== Image.Ready))
                 name: Format.itemGlyph(pane.item, pane.kind)
                 size: 72

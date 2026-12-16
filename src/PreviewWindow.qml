@@ -38,7 +38,7 @@ ApplicationWindow {
     readonly property var item: previewer.item
     readonly property bool invalidLink: !!item && !!item.invalidLink
     readonly property string viewer: previewer.viewer
-    readonly property bool external: viewer === "video" || viewer === "audio" || viewer === "pdf"
+    readonly property bool external: viewer === "video" || viewer === "audio" || viewer === "pdf" || viewer === "model"
     // Whatever is showing; zooming, scrolling and playback keys go to it when
     // it knows how.
     readonly property var view: external ? externalView.item : inlineView.item
@@ -190,7 +190,10 @@ ApplicationWindow {
                     id: externalView
                     anchors.fill: parent
                     active: win.external
-                    source: win.viewer === "pdf" ? "qrc:/FolioUI/PdfPreview.qml" : win.external ? "qrc:/FolioUI/MediaPreview.qml" : ""
+                    source: win.viewer === "pdf" ? "qrc:/FolioUI/PdfPreview.qml"
+                          : win.viewer === "model" ? "qrc:/FolioUI/ModelPreview.qml"
+                          : win.external ? "qrc:/FolioUI/MediaPreview.qml" : ""
+                    onLoaded: if (win.viewer === "model") item.source = Qt.binding(() => previewer.url)
                 }
 
                 FolioText {
@@ -200,6 +203,7 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     visible: externalView.status === Loader.Error
                     text: win.viewer === "pdf" ? qsTr("Previewing PDFs needs Qt PDF, from the qt6-webengine package.")
+                        : win.viewer === "model" ? qsTr("Previewing 3D models needs Qt Quick 3D, from the qt6-quick3d package.")
                                                : qsTr("Playing video and audio needs Qt Multimedia, from the qt6-multimedia package.")
                     color: theme.foreground
                 }

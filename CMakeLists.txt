@@ -55,12 +55,13 @@ target_compile_options(folio_core PUBLIC -Wall -Wextra)
 
 # Precompile Folio's QML and JS with qmlcachegen so cold start loads compiled
 # bytecode/C++ from the binary instead of parsing QML on launch. Optional
-# preview viewers (QtQuick.Pdf, QtMultimedia) stay uncompiled resources so
+# preview viewers (QtQuick.Pdf, QtMultimedia, QtQuick3D) stay uncompiled resources so
 # builds without optional Qt modules still succeed.
 file(GLOB folio_qml_files CONFIGURE_DEPENDS src/*.qml src/*.js)
 set(folio_optional_qml
   ${CMAKE_SOURCE_DIR}/src/PdfPreview.qml
   ${CMAKE_SOURCE_DIR}/src/MediaPreview.qml
+  ${CMAKE_SOURCE_DIR}/src/ModelPreview.qml
 )
 list(REMOVE_ITEM folio_qml_files ${folio_optional_qml})
 foreach(f IN LISTS folio_qml_files folio_optional_qml)

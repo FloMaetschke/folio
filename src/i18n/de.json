@@ -535,5 +535,7 @@
   "type a name": "einen Namen eingeben",
   "unknown error": "unbekannter Fehler",
   "unsupported security scheme": "nicht unterstütztes Sicherheitsschema",
-  "“%1” already exists in %2.": "„%1“ existiert bereits in %2."
+  "“%1” already exists in %2.": "„%1“ existiert bereits in %2.",
+  "Previewing 3D models needs Qt Quick 3D, from the qt6-quick3d package.": "Für die Vorschau von 3D-Modellen wird Qt Quick 3D aus dem Paket qt6-quick3d gebraucht.",
+  "This model can't be shown.": "Dieses Modell lässt sich nicht anzeigen."
 }

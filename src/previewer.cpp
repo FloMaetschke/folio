@@ -36,6 +36,10 @@ QString Previewer::viewerFor(const QString &mime, bool isDir, const QString &ext
         return "folder";
     if (mime == "application/pdf")
         return "pdf";
+    // glTF models turn around in Qt Quick 3D.
+    if (mime == "model/gltf-binary" || mime == "model/gltf+json"
+        || extension.compare("glb", Qt::CaseInsensitive) == 0 || extension.compare("gltf", Qt::CaseInsensitive) == 0)
+        return "model";
     if (mime.startsWith("video/"))
         return "video";
     if (mime.startsWith("audio/"))

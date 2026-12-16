@@ -70,6 +70,11 @@ ApplicationWindow {
     // Columns on a first launch; after that, whichever view was used last.
     property string viewMode: "columns"
     property real zoom: 1
+    // The sidebar's width as dragged (0: as wide as the text size makes it),
+    // and the preview beside the list: shown or not, and its width.
+    property real sidebarWidth: 0
+    property bool listPreview: true
+    property real listPreviewWidth: 0
 
     // The pane keys, the sidebar and the details go to.
     property var activePane: leftPane
@@ -93,6 +98,9 @@ ApplicationWindow {
     Settings {
         property alias viewMode: win.viewMode
         property alias zoom: win.zoom
+        property alias sidebarWidth: win.sidebarWidth
+        property alias listPreview: win.listPreview
+        property alias listPreviewWidth: win.listPreviewWidth
     }
 
     // Ctrl+Alt+N: a second pane on the right, starting where the active
@@ -185,10 +193,18 @@ ApplicationWindow {
                 id: sidebar
                 pane: win.activePane
                 Layout.topMargin: parent.parent.barHeight
-                Layout.preferredWidth: Math.round(190 * theme.textScale)
+                Layout.preferredWidth: win.sidebarWidth > 0 ? win.sidebarWidth : Math.round(190 * theme.textScale)
                 Layout.fillHeight: true
             }
-            Rectangle { Layout.topMargin: parent.parent.barHeight; Layout.fillHeight: true; implicitWidth: 1; color: Qt.alpha(theme.foreground, 0.12) }
+            FolioSplitter {
+                Layout.topMargin: parent.parent.barHeight
+                Layout.fillHeight: true
+                value: sidebar.width
+                minimum: Math.round(120 * theme.textScale)
+                maximum: Math.max(minimum, Math.round(win.width * 0.5))
+                onMoved: (value) => win.sidebarWidth = value
+                onReset: win.sidebarWidth = 0
+            }
 
             FolderPane {
                 id: leftPane

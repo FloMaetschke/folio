@@ -54,6 +54,15 @@ FocusScope {
     // Ctrl+scroll), shared and remembered the same way as the view.
     property real zoom: host ? host.zoom : 1
     onZoomChanged: if (host && !closable) host.zoom = zoom
+    // The list shows the selected item's preview beside it (Ctrl+I), as
+    // wide as last dragged; remembered with the view.
+    property bool listPreview: host && host.listPreview !== undefined ? host.listPreview : false
+    onListPreviewChanged: if (host && host.listPreview !== undefined && !closable) host.listPreview = listPreview
+    property real listPreviewWidth: host && host.listPreviewWidth !== undefined ? host.listPreviewWidth : 0
+    onListPreviewWidthChanged: if (host && host.listPreviewWidth !== undefined && !closable) host.listPreviewWidth = listPreviewWidth
+    readonly property int minListPreviewWidth: Math.round(260 * theme.textScale)
+    readonly property bool showsListPreview: viewMode === "list" && listPreview
+        && width >= minListPreviewWidth + Math.round(320 * theme.textScale)
     readonly property var zoomSteps: [0.75, 1, 1.25, 1.5, 2]
     function zoomBy(step) {
         const at = zoomSteps.indexOf(zoom)
@@ -267,6 +276,7 @@ FocusScope {
     Shortcut { sequence: "Ctrl+1"; enabled: pane.viewKeys; onActivated: pane.viewMode = "columns" }
     Shortcut { sequence: "Ctrl+2"; enabled: pane.viewKeys; onActivated: pane.viewMode = "list" }
     Shortcut { sequence: "Ctrl+3"; enabled: pane.viewKeys; onActivated: pane.viewMode = "grid" }
+    Shortcut { sequence: "Ctrl+I"; enabled: pane.viewKeys && pane.viewMode === "list"; onActivated: pane.listPreview = !pane.listPreview }
     Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; enabled: pane.viewKeys; onActivated: pane.zoomBy(1) }
     Shortcut { sequences: [StandardKey.ZoomOut]; enabled: pane.viewKeys; onActivated: pane.zoomBy(-1) }
     Shortcut { sequence: "Ctrl+0"; enabled: pane.viewKeys; onActivated: pane.zoom = 1 }
@@ -761,158 +771,187 @@ FocusScope {
         // Columns, list or grid: each takes the folder's model and keeps the
         // pane's one selection. Loaded by URL so unused views aren't compiled
         // at cold start.
-        Loader {
-            id: view
-            enabled: !pane.asking
+        // The view, and beside the list the selected item's preview.
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: pane.viewMode === "grid" ? 24 : pane.viewMode === "list" ? 20 : 0
-            Layout.rightMargin: pane.viewMode === "columns" ? 0 : 24
-            source: pane.viewMode === "list" ? "FolderList.qml"
-                  : pane.viewMode === "columns" ? "FolderColumns.qml"
-                  : "FolderGrid.qml"
-            // A new view picks up the selection the old one had.
-            onLoaded: {
-                if (pane.viewMode === "columns")
-                    item.detailsPane = pane
-                item.zoom = Qt.binding(() => pane.zoom)
-                if (pane.cursorLetGo)
-                    item.letGo()
-                else
-                    item.select(backend.folder.indexOfPath(pane.lastPath), true)
-                if (!pane.modalOpen && !(pane.host && pane.host.chooserTyping))
-                    item.focusView()
-            }
+            spacing: 0
 
-            // Files dropped on empty space land in this folder. The columns
-            // take drops on each column themselves, for the folder it shows.
-            FolderDrop {
-                anchors.fill: parent
-                z: -1
-                enabled: pane.viewMode !== "columns"
-                folder: backend.path
-                items: view.item
-            }
-
-            // Empty-folder / search-empty notice for list and grid (columns show
-            // their own per-column placeholders).
-            FolioText {
-                anchors.fill: parent
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                elide: Text.ElideRight
-                clip: true
-                // A search says it's looking until it finds something, or is done.
-                readonly property bool searching: backend.folder.loading && backend.folder.query.length > 0
-                visible: pane.viewMode !== "columns" && backend.folder.count === 0
-                      && (!backend.folder.loading || searching) && backend.folder.error.length === 0
-                text: searching ? qsTr("Searching…")
-                    : backend.folder.query || backend.folder.narrow
-                      ? qsTr("Nothing matches “%1”").arg(backend.folder.query || backend.folder.narrow)
-                    : plugins.views[backend.path] && plugins.views[backend.path].empty
-                      ? plugins.views[backend.path].empty : qsTr("This folder is empty")
-                color: theme.secondaryForeground
-            }
-
-            // The order just chosen from the keyboard (a sort order, or
-            // folders first or not), for a moment, over the files' foot: its
-            // icon and its name, as the sort button's tooltip and menu say
-            // them. It takes no clicks and moves nothing. The sort menu
-            // doesn't need it: what's picked there is in sight.
-            Rectangle {
-                id: sortSaid
-                objectName: "sortSaid"
-                property string glyph: ""
-                property string text: ""
-                function say(glyphName, words) {
-                    glyph = glyphName
-                    text = words
-                    sortSaidFade.stop()
-                    opacity = 1
-                    sortSaidTimer.restart()
+            Loader {
+                id: view
+                enabled: !pane.asking
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.leftMargin: pane.viewMode === "grid" ? 24 : pane.viewMode === "list" ? 20 : 0
+                Layout.rightMargin: pane.viewMode === "columns" ? 0 : pane.showsListPreview ? 12 : 24
+                source: pane.viewMode === "list" ? "FolderList.qml"
+                      : pane.viewMode === "columns" ? "FolderColumns.qml"
+                      : "FolderGrid.qml"
+                // A new view picks up the selection the old one had.
+                onLoaded: {
+                    if (pane.viewMode === "columns")
+                        item.detailsPane = pane
+                    item.zoom = Qt.binding(() => pane.zoom)
+                    if (pane.cursorLetGo)
+                        item.letGo()
+                    else
+                        item.select(backend.folder.indexOfPath(pane.lastPath), true)
+                    if (!pane.modalOpen && !(pane.host && pane.host.chooserTyping))
+                        item.focusView()
                 }
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 24
-                // Above the view, which the Loader makes after it: the files'
-                // names would show through otherwise.
-                z: 1
-                clip: true
-                // Never wider than the files: in a narrow pane (a split, or
-                // large text) the words wrap rather than spill over the
-                // sidebar or the pane beside.
-                readonly property real room: Math.max(0, parent.width - 24)
-                width: Math.min(sortSaidRow.implicitWidth + 32, room)
-                height: sortSaidRow.implicitHeight + 18
-                radius: theme.radius > 0 ? Math.min(height / 2, Math.round(16 * theme.textScale)) : 0
-                // A tooltip's colors, as it says what the sort button's tooltip
-                // does, set apart from the files behind it.
-                color: theme.tooltipBackground
-                border.width: 1
-                border.color: Qt.alpha(theme.foreground, 0.16)
-                opacity: 0
-                visible: opacity > 0
-                Row {
-                    id: sortSaidRow
-                    anchors.centerIn: parent
-                    spacing: 10
-                    Glyph {
-                        id: sortSaidGlyph
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: sortSaid.glyph
-                        color: theme.tooltipForeground
+
+                // Files dropped on empty space land in this folder. The columns
+                // take drops on each column themselves, for the folder it shows.
+                FolderDrop {
+                    anchors.fill: parent
+                    z: -1
+                    enabled: pane.viewMode !== "columns"
+                    folder: backend.path
+                    items: view.item
+                }
+
+                // Empty-folder / search-empty notice for list and grid (columns show
+                // their own per-column placeholders).
+                FolioText {
+                    anchors.fill: parent
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    elide: Text.ElideRight
+                    clip: true
+                    // A search says it's looking until it finds something, or is done.
+                    readonly property bool searching: backend.folder.loading && backend.folder.query.length > 0
+                    visible: pane.viewMode !== "columns" && backend.folder.count === 0
+                          && (!backend.folder.loading || searching) && backend.folder.error.length === 0
+                    text: searching ? qsTr("Searching…")
+                        : backend.folder.query || backend.folder.narrow
+                          ? qsTr("Nothing matches “%1”").arg(backend.folder.query || backend.folder.narrow)
+                        : plugins.views[backend.path] && plugins.views[backend.path].empty
+                          ? plugins.views[backend.path].empty : qsTr("This folder is empty")
+                    color: theme.secondaryForeground
+                }
+
+                // The order just chosen from the keyboard (a sort order, or
+                // folders first or not), for a moment, over the files' foot: its
+                // icon and its name, as the sort button's tooltip and menu say
+                // them. It takes no clicks and moves nothing. The sort menu
+                // doesn't need it: what's picked there is in sight.
+                Rectangle {
+                    id: sortSaid
+                    objectName: "sortSaid"
+                    property string glyph: ""
+                    property string text: ""
+                    function say(glyphName, words) {
+                        glyph = glyphName
+                        text = words
+                        sortSaidFade.stop()
+                        opacity = 1
+                        sortSaidTimer.restart()
                     }
-                    FolioText {
-                        objectName: "sortSaidText"
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, Math.max(0, sortSaid.room - 32 - sortSaidGlyph.width - sortSaidRow.spacing))
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                        horizontalAlignment: Text.AlignLeft
-                        text: sortSaid.text
-                        color: theme.tooltipForeground
-                        size: 14
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 24
+                    // Above the view, which the Loader makes after it: the files'
+                    // names would show through otherwise.
+                    z: 1
+                    clip: true
+                    // Never wider than the files: in a narrow pane (a split, or
+                    // large text) the words wrap rather than spill over the
+                    // sidebar or the pane beside.
+                    readonly property real room: Math.max(0, parent.width - 24)
+                    width: Math.min(sortSaidRow.implicitWidth + 32, room)
+                    height: sortSaidRow.implicitHeight + 18
+                    radius: theme.radius > 0 ? Math.min(height / 2, Math.round(16 * theme.textScale)) : 0
+                    // A tooltip's colors, as it says what the sort button's tooltip
+                    // does, set apart from the files behind it.
+                    color: theme.tooltipBackground
+                    border.width: 1
+                    border.color: Qt.alpha(theme.foreground, 0.16)
+                    opacity: 0
+                    visible: opacity > 0
+                    Row {
+                        id: sortSaidRow
+                        anchors.centerIn: parent
+                        spacing: 10
+                        Glyph {
+                            id: sortSaidGlyph
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: sortSaid.glyph
+                            color: theme.tooltipForeground
+                        }
+                        FolioText {
+                            objectName: "sortSaidText"
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, Math.max(0, sortSaid.room - 32 - sortSaidGlyph.width - sortSaidRow.spacing))
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                            horizontalAlignment: Text.AlignLeft
+                            text: sortSaid.text
+                            color: theme.tooltipForeground
+                            size: 14
+                        }
+                    }
+                    Timer {
+                        id: sortSaidTimer
+                        interval: 1200
+                        onTriggered: sortSaidFade.start()
+                    }
+                    NumberAnimation on opacity {
+                        id: sortSaidFade
+                        objectName: "sortSaidFade"
+                        running: false
+                        to: 0
+                        duration: 250
                     }
                 }
-                Timer {
-                    id: sortSaidTimer
-                    interval: 1200
-                    onTriggered: sortSaidFade.start()
-                }
-                NumberAnimation on opacity {
-                    id: sortSaidFade
-                    objectName: "sortSaidFade"
-                    running: false
-                    to: 0
-                    duration: 250
-                }
-            }
 
-            // Ctrl+scroll over any view steps its size, as Ctrl+= and Ctrl+- do.
-            // Sitting above the loaded view lets it take Ctrl+wheel before
-            // nested scrollable columns do, while plain scrolling passes through.
-            Item {
-                anchors.fill: parent
-                z: 1
-                WheelHandler {
-                    enabled: !pane.modalOpen
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    acceptedModifiers: Qt.ControlModifier
-                    // A touchpad sends many small deltas: a step per notch's worth
-                    // (120), and nothing for an event that doesn't move up or down.
-                    property real pending: 0
-                    onWheel: (event) => {
-                        // Every whole notch is a step; the rest waits for the next event.
-                        pending += event.angleDelta.y
-                        while (Math.abs(pending) >= 120) {
-                            const step = pending > 0 ? 1 : -1
-                            pane.zoomBy(step)
-                            pending -= step * 120
+                // Ctrl+scroll over any view steps its size, as Ctrl+= and Ctrl+- do.
+                // Sitting above the loaded view lets it take Ctrl+wheel before
+                // nested scrollable columns do, while plain scrolling passes through.
+                Item {
+                    anchors.fill: parent
+                    z: 1
+                    WheelHandler {
+                        enabled: !pane.modalOpen
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        acceptedModifiers: Qt.ControlModifier
+                        // A touchpad sends many small deltas: a step per notch's worth
+                        // (120), and nothing for an event that doesn't move up or down.
+                        property real pending: 0
+                        onWheel: (event) => {
+                            // Every whole notch is a step; the rest waits for the next event.
+                            pending += event.angleDelta.y
+                            while (Math.abs(pending) >= 120) {
+                                const step = pending > 0 ? 1 : -1
+                                pane.zoomBy(step)
+                                pending -= step * 120
+                            }
                         }
                     }
                 }
+            }
+
+            FolioSplitter {
+                visible: pane.showsListPreview
+                Layout.fillHeight: true
+                direction: -1
+                value: listPreviewLoader.width
+                minimum: pane.minListPreviewWidth
+                maximum: Math.max(minimum, Math.round(pane.width * 0.6))
+                onMoved: (value) => pane.listPreviewWidth = value
+                onReset: pane.listPreviewWidth = 0
+            }
+            Loader {
+                id: listPreviewLoader
+                active: pane.showsListPreview
+                visible: active
+                Layout.fillHeight: true
+                Layout.preferredWidth: pane.listPreviewWidth > 0
+                    ? Math.min(pane.listPreviewWidth, Math.round(pane.width * 0.6))
+                    : Math.max(pane.minListPreviewWidth, Math.round(pane.width * 0.35))
+                source: "PreviewPane.qml"
+                onLoaded: item.folderPane = pane
             }
         }
     }
