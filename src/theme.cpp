@@ -11,6 +11,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <algorithm>
 #include <cmath>
@@ -396,6 +397,13 @@ bool Theme::eventFilter(QObject *watched, QEvent *event) {
 }
 
 qreal Theme::effectiveTextScale(qreal fixedPoints) const {
+    // Folio's own text size (`textSize=` in folio.conf, in the shell's pixels)
+    // wins over the shell's, so the shell can stay large and Folio small.
+    const QString config = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    bool ok = false;
+    const qreal ownPixels = QSettings(config + "/folio/folio.conf", QSettings::IniFormat).value("textSize").toDouble(&ok);
+    if (ok && ownPixels > 0)
+        return std::clamp(ownPixels / shellDefaultPixels, minTextScale, maxTextScale);
     const QString userShell = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/omarchy/shell.toml";
     if (const qreal scale = shellTextScale(userShell); scale > 0)
         return scale;
