@@ -9,6 +9,7 @@
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSet>
 #include <QJsonObject>
 #include <QLocale>
 #include <QMatrix3x3>
@@ -273,22 +274,50 @@ std::shared_ptr<ModelData> ModelLoader::read(const QString &path, const std::ato
     add(QStringLiteral("Made with"), QString::fromUtf8(data->asset.generator ? data->asset.generator : ""));
     add(QStringLiteral("Copyright"), QString::fromUtf8(data->asset.copyright ? data->asset.copyright : ""));
     add(QStringLiteral("glTF"), QString::fromUtf8(data->asset.version ? data->asset.version : ""));
-    const auto extras = [&add](const cgltf_extras &extra) {
+    // The file's own notes ("extras"), one row per value: a nested object
+    // such as a "source" block gives its fields as rows of their own, a list
+    // of words is joined, and a note already shown isn't shown twice.
+    QSet<QString> seen;
+    const auto scalar = [](const QJsonValue &value) -> QString {
+        return value.isString() ? value.toString()
+             : value.isDouble() ? QString::number(value.toDouble())
+             : value.isBool() ? (value.toBool() ? QStringLiteral("yes") : QStringLiteral("no"))
+             : QString();
+    };
+    const auto note = [&](const QString &key, const QJsonValue &value) {
+        QString text;
+        if (value.isArray()) {
+            QStringList words;
+            for (const QJsonValue &item : value.toArray())
+                words.append(item.isObject() || item.isArray()
+                    ? QString::fromUtf8(QJsonDocument::fromVariant(item.toVariant()).toJson(QJsonDocument::Compact))
+                    : scalar(item));
+            text = words.join(QStringLiteral(", "));
+        } else if (value.isObject()) {
+            text = QString::fromUtf8(QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact));
+        } else {
+            text = scalar(value);
+        }
+        if (text.size() > 300)
+            text = text.left(300) + QStringLiteral("…");
+        const QString both = key + QChar(0) + text;
+        if (seen.contains(both))
+            return;
+        seen.insert(both);
+        add(key, text);
+    };
+    const auto extras = [&](const cgltf_extras &extra) {
         if (!extra.data)
             return;
-        const QJsonDocument json = QJsonDocument::fromJson(QByteArray(extra.data));
-        const QJsonObject object = json.object();
+        const QJsonObject object = QJsonDocument::fromJson(QByteArray(extra.data)).object();
         for (auto it = object.begin(); it != object.end(); ++it) {
-            const QJsonValue value = it.value();
-            QString text = value.isString() ? value.toString()
-                         : value.isDouble() ? QString::number(value.toDouble())
-                         : value.isBool() ? (value.toBool() ? QStringLiteral("yes") : QStringLiteral("no"))
-                         : value.isArray() ? QString::fromUtf8(QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact))
-                         : value.isObject() ? QString::fromUtf8(QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact))
-                         : QString();
-            if (text.size() > 200)
-                text = text.left(200) + QStringLiteral("…");
-            add(it.key(), text);
+            if (it.value().isObject()) {
+                const QJsonObject inner = it.value().toObject();
+                for (auto at = inner.begin(); at != inner.end(); ++at)
+                    note(at.key(), at.value());
+            } else {
+                note(it.key(), it.value());
+            }
         }
     };
     extras(data->asset.extras);

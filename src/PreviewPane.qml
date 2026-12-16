@@ -143,7 +143,7 @@ Rectangle {
                 active: isModel
                 source: active ? "qrc:/FolioUI/ModelPreview.qml" : ""
                 onLoaded: {
-                    item.showInfo = false
+                    item.showSize = false
                     item.source = Qt.binding(() => model3d.isModel
                     ? "file://" + pane.item.path.split("/").map(encodeURIComponent).join("/") : "")
                 }
@@ -459,6 +459,21 @@ Rectangle {
                     translator.language
                     return pane.info.width ? qsTr("%1 × %2").arg(Format.integer(pane.info.width))
                                                             .arg(Format.integer(pane.info.height)) : ""
+                }
+            }
+            // A glTF model's size and what it says about itself, once read.
+            Repeater {
+                model: model3d.status === Loader.Ready && model3d.item ? model3d.item.details : []
+                FolioText {
+                    required property string modelData
+                    required property int index
+                    readonly property bool label: index % 2 === 0
+                    Layout.fillWidth: !label
+                    horizontalAlignment: label ? Text.AlignLeft : Text.AlignRight
+                    text: modelData
+                    color: label ? theme.secondaryForeground : theme.foreground
+                    size: 12
+                    elide: label ? Text.ElideNone : Text.ElideMiddle
                 }
             }
             // Plugins' rows, label and value in turn, after Folio's own: a

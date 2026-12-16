@@ -9,7 +9,8 @@ import Folio
 // double-click to frame it again. The file is read off the UI thread; while
 // it is, a spinner and a bar show how far it has come. Stepping on to
 // another file drops the read at once, and a new one starts only once the
-// cursor rests. The "i" in the corner shows what the file says about itself.
+// cursor rests. What the file says about itself is in details, for the
+// facts beside it.
 // Loaded by URL only when a model is shown, as Qt Quick 3D is an optional
 // module.
 Item {
@@ -19,8 +20,17 @@ Item {
     // The size line under the model; the small preview beside the list
     // leaves it to the facts below.
     property bool showSize: true
-    // The file's details over the model, from the start or after a click on "i".
-    property bool showInfo: true
+    // What the file says about itself and what's in it, as label and value
+    // in turn, for the facts under the preview.
+    readonly property var details: {
+        translator.language
+        if (!ready)
+            return []
+        const rows = [qsTr("Size"), sizeLine.text]
+        for (const row of loader.info)
+            rows.push(label(row.label), row.text)
+        return rows
+    }
 
     readonly property bool loading: loader.status === ModelLoader.Loading
     readonly property bool failed: loader.status === ModelLoader.Error
@@ -169,82 +179,6 @@ Item {
         text: root.number(root.size.x) + " × " + root.number(root.size.y) + " × " + root.number(root.size.z) + " m"
         color: theme.secondaryForeground
         size: 12
-    }
-
-    // What the file says about itself and what's in it, over the top left.
-    Rectangle {
-        id: infoBox
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.margins: 12
-        visible: root.ready && root.showInfo && loader.info.length > 0
-        width: Math.min(infoGrid.implicitWidth + 24, root.width - 24)
-        height: Math.min(infoGrid.implicitHeight + 20, root.height - 24)
-        radius: theme.radius > 0 ? 6 : 0
-        color: Qt.alpha(theme.background, 0.82)
-        border.width: 1
-        border.color: Qt.alpha(theme.foreground, 0.12)
-        clip: true
-        GridLayout {
-            id: infoGrid
-            x: 12
-            y: 10
-            width: Math.min(implicitWidth, root.width - 48)
-            columns: 2
-            columnSpacing: 12
-            rowSpacing: 3
-            Repeater {
-                model: loader.info
-                delegate: FolioText {
-                    required property var modelData
-                    required property int index
-                    Layout.row: index
-                    Layout.column: 0
-                    text: root.label(modelData.label)
-                    color: theme.secondaryForeground
-                    size: 11
-                }
-            }
-            Repeater {
-                model: loader.info
-                delegate: FolioText {
-                    required property var modelData
-                    required property int index
-                    Layout.row: index
-                    Layout.column: 1
-                    Layout.maximumWidth: Math.max(80, root.width * 0.45)
-                    text: modelData.text
-                    color: theme.foreground
-                    size: 11
-                    elide: Text.ElideRight
-                }
-            }
-        }
-    }
-
-    // Shows or hides the details.
-    AbstractButton {
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: 12
-        visible: root.ready && loader.info.length > 0
-        width: 26
-        height: 26
-        onClicked: root.showInfo = !root.showInfo
-        background: Rectangle {
-            radius: 13
-            color: Qt.alpha(theme.foreground, parent.hovered || root.showInfo ? 0.16 : 0.08)
-        }
-        contentItem: FolioText {
-            text: "i"
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            color: theme.foreground
-            font.weight: Font.DemiBold
-            size: 12
-        }
-        ToolTip.visible: hovered
-        ToolTip.text: root.showInfo ? qsTr("Hide details") : qsTr("Show details")
     }
 
     FolioText {
