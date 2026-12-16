@@ -537,5 +537,17 @@
   "unsupported security scheme": "unsupported security scheme",
   "“%1” already exists in %2.": "“%1” already exists in %2.",
   "Previewing 3D models needs Qt Quick 3D, from the qt6-quick3d package.": "Previewing 3D models needs Qt Quick 3D, from the qt6-quick3d package.",
-  "This model can't be shown.": "This model can't be shown."
+  "This model can't be shown.": "This model can't be shown.",
+  "Made with": "Made with",
+  "Copyright": "Copyright",
+  "Extensions": "Extensions",
+  "Vertices": "Vertices",
+  "Triangles": "Triangles",
+  "Meshes": "Meshes",
+  "Materials": "Materials",
+  "Textures": "Textures",
+  "Animations": "Animations",
+  "Skins": "Skins",
+  "Hide details": "Hide details",
+  "Show details": "Show details"
 }

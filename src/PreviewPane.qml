@@ -140,10 +140,13 @@ Rectangle {
                 id: model3d
                 anchors.fill: parent
                 readonly property bool isModel: pane.hasItem && !pane.isDir && !pane.invalidLink && /\.(glb|gltf)$/i.test(pane.item.path || "")
-                active: isModel && big.rested === pane.item.path
+                active: isModel
                 source: active ? "qrc:/FolioUI/ModelPreview.qml" : ""
-                onLoaded: item.source = Qt.binding(() => model3d.isModel
+                onLoaded: {
+                    item.showInfo = false
+                    item.source = Qt.binding(() => model3d.isModel
                     ? "file://" + pane.item.path.split("/").map(encodeURIComponent).join("/") : "")
+                }
             }
             Item {
                 id: big
