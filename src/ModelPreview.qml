@@ -119,6 +119,20 @@ Item {
         z: root.full ? 1000 : 0
         color: root.full ? theme.background : "transparent"
 
+        // Full screen, nothing reaches the files under it: presses, the
+        // wheel and hovering all stop here. Dragging and the wheel over the
+        // model are still taken by the camera above this; a double click
+        // here goes back.
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.full
+            acceptedButtons: Qt.AllButtons
+            hoverEnabled: true
+            preventStealing: false
+            onWheel: wheel => wheel.accepted = true
+            onDoubleClicked: root.full = false
+        }
+
         View3D {
             id: view
             anchors.fill: parent
