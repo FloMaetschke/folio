@@ -1,12 +1,13 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import QtQuick3D
 import QtQuick3D.Helpers
 import Folio
 
 // A glTF or GLB model to turn around: drag to orbit, scroll to zoom,
-// double-click to frame it again. The file is read off the UI thread; while
+// double-click for the whole screen and back. The file is read off the UI thread; while
 // it is, a spinner and a bar show how far it has come. Stepping on to
 // another file drops the read at once, and a new one starts only once the
 // cursor rests. What the file says about itself is in details, for the
@@ -89,105 +90,135 @@ Item {
         onStatusChanged: if (status === ModelLoader.Ready) root.frame()
     }
 
-    View3D {
-        id: view
+    // Everything shown, moved over the whole window, and the window made
+    // full screen, by a double click; another one (or Escape) puts it back.
+    property bool full: false
+    property int windowedVisibility: Window.Windowed
+    onFullChanged: {
+        const window = root.Window.window
+        if (!window)
+            return
+        if (full) {
+            windowedVisibility = window.visibility
+            window.visibility = Window.FullScreen
+        } else if (window.visibility === Window.FullScreen) {
+            window.visibility = windowedVisibility
+        }
+    }
+    Component.onDestruction: full = false
+    Shortcut {
+        enabled: root.full
+        sequence: "Escape"
+        onActivated: root.full = false
+    }
+
+    Rectangle {
+        id: stage
+        parent: root.full && root.Window.window ? root.Window.window.contentItem : root
         anchors.fill: parent
-        anchors.bottomMargin: sizeLine.visible ? sizeLine.height + 8 : 0
-        environment: SceneEnvironment {
-            backgroundMode: SceneEnvironment.Transparent
-            antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.High
-            // Soft light from all around, so materials read as they would
-            // in an engine, plus one light for shape.
-            lightProbe: Texture { textureData: ProceduralSkyTextureData { } }
-            probeExposure: 1.3
-        }
+        z: root.full ? 1000 : 0
+        color: root.full ? theme.background : "transparent"
 
-        Node {
-            id: origin
-            PerspectiveCamera {
-                id: camera
-                fieldOfView: 40
+        View3D {
+            id: view
+            anchors.fill: parent
+            anchors.bottomMargin: sizeLine.visible ? sizeLine.height + 8 : 0
+            environment: SceneEnvironment {
+                backgroundMode: SceneEnvironment.Transparent
+                antialiasingMode: SceneEnvironment.MSAA
+                antialiasingQuality: SceneEnvironment.High
+                // Soft light from all around, so materials read as they would
+                // in an engine, plus one light for shape.
+                lightProbe: Texture { textureData: ProceduralSkyTextureData { } }
+                probeExposure: 1.3
+            }
+
+            Node {
+                id: origin
+                PerspectiveCamera {
+                    id: camera
+                    fieldOfView: 40
+                }
+            }
+
+            DirectionalLight {
+                eulerRotation: Qt.vector3d(-40, -35, 0)
+                brightness: 1.2
+            }
+
+            Node { id: parts }
+            Repeater3D {
+                model: loader.parts
+                delegate: Model {
+                    required property var modelData
+                    geometry: modelData.geometry
+                    Texture {
+                        id: colorMap
+                        textureData: modelData.texture
+                    }
+                    materials: PrincipledMaterial {
+                        baseColor: modelData.color
+                        baseColorMap: modelData.texture ? colorMap : null
+                        metalness: modelData.metalness
+                        roughness: modelData.roughness
+                        alphaMode: modelData.color.a < 1 ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque
+                        // Scans and generated meshes often face some triangles
+                        // inward; both sides drawn, they read whole.
+                        cullMode: Material.NoCulling
+                    }
+                }
             }
         }
 
-        DirectionalLight {
-            eulerRotation: Qt.vector3d(-40, -35, 0)
-            brightness: 1.2
+        OrbitCameraController {
+            anchors.fill: view
+            origin: origin
+            camera: camera
+            // Panning would lose the model; orbit and zoom are enough to look.
+            panEnabled: false
         }
 
-        Node { id: parts }
-        Repeater3D {
-            model: loader.parts
-            delegate: Model {
-                required property var modelData
-                geometry: modelData.geometry
-                Texture {
-                    id: colorMap
-                    textureData: modelData.texture
-                }
-                materials: PrincipledMaterial {
-                    baseColor: modelData.color
-                    baseColorMap: modelData.texture ? colorMap : null
-                    metalness: modelData.metalness
-                    roughness: modelData.roughness
-                    alphaMode: modelData.color.a < 1 ? PrincipledMaterial.Blend : PrincipledMaterial.Opaque
-                    // Scans and generated meshes often face some triangles
-                    // inward; both sides drawn, they read whole.
-                    cullMode: Material.NoCulling
-                }
+        TapHandler {
+            onDoubleTapped: root.full = !root.full
+        }
+
+        // Reading: a spinner, and a bar once there's something to measure.
+        ColumnLayout {
+            anchors.centerIn: parent
+            visible: root.loading
+            spacing: 12
+            BusyIndicator {
+                Layout.alignment: Qt.AlignHCenter
+                running: root.loading
+            }
+            ProgressBar {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Math.min(240, root.width - 48)
+                from: 0
+                to: 1
+                value: loader.progress
+                indeterminate: loader.progress <= 0
             }
         }
-    }
 
-    OrbitCameraController {
-        anchors.fill: view
-        origin: origin
-        camera: camera
-        // Panning would lose the model; orbit and zoom are enough to look.
-        panEnabled: false
-    }
-
-    TapHandler {
-        onDoubleTapped: root.frame()
-    }
-
-    // Reading: a spinner, and a bar once there's something to measure.
-    ColumnLayout {
-        anchors.centerIn: parent
-        visible: root.loading
-        spacing: 12
-        BusyIndicator {
-            Layout.alignment: Qt.AlignHCenter
-            running: root.loading
+        FolioText {
+            id: sizeLine
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: (root.showSize || root.full) && root.ready
+            text: root.number(root.size.x) + " × " + root.number(root.size.y) + " × " + root.number(root.size.z) + " m"
+            color: theme.secondaryForeground
+            size: 12
         }
-        ProgressBar {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Math.min(240, root.width - 48)
-            from: 0
-            to: 1
-            value: loader.progress
-            indeterminate: loader.progress <= 0
+
+        FolioText {
+            anchors.centerIn: parent
+            width: parent.width - 48
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            visible: root.failed
+            text: qsTr("This model can't be shown.") + (loader.errorString ? "\n" + loader.errorString : "")
+            color: theme.secondaryForeground
         }
-    }
-
-    FolioText {
-        id: sizeLine
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        visible: root.showSize && root.ready
-        text: root.number(root.size.x) + " × " + root.number(root.size.y) + " × " + root.number(root.size.z) + " m"
-        color: theme.secondaryForeground
-        size: 12
-    }
-
-    FolioText {
-        anchors.centerIn: parent
-        width: parent.width - 48
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        visible: root.failed
-        text: qsTr("This model can't be shown.") + (loader.errorString ? "\n" + loader.errorString : "")
-        color: theme.secondaryForeground
     }
 }

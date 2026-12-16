@@ -1,14 +1,17 @@
 import QtQuick
 import QtQuick.Controls
 
-// A thin scroll bar that always shows while there is something to scroll.
+// A scroll bar that always shows while there is something to scroll.
 ScrollBar {
     id: bar
-    padding: 2
+    padding: 3
+    // With nothing to scroll it isn't there at all, so it doesn't catch
+    // presses meant for what's under it.
+    visible: size < 1
     contentItem: Rectangle {
-        implicitWidth: 4
-        implicitHeight: 4
-        radius: Math.min(2, theme.radius)
+        implicitWidth: 8
+        implicitHeight: 8
+        radius: Math.min(4, theme.radius)
         color: Qt.alpha(theme.foreground, bar.pressed ? 0.6 : (bar.active || bar.hovered ? 0.45 : 0.28))
         visible: bar.size < 1
     }

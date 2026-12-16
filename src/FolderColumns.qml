@@ -463,14 +463,16 @@ FocusScope {
                 view.syncMirroredX(view.lastFrom)
         }
         onWidthChanged: view.revealEnd(false)
-        ScrollBar.horizontal: FolioScrollBar { }
+        ScrollBar.horizontal: FolioScrollBar { id: columnsBar }
 
         Row {
             id: row
             // A Row isn't placed by its Flickable, so it's moved to the right
             // edge by hand when mirrored.
             x: LayoutMirroring.enabled ? parent.width - width : 0
-            height: flick.height
+            // Short of the scroll bar under them, so their last rows and the
+            // empty space below them aren't under it.
+            height: flick.height - (columnsBar.visible ? columnsBar.height : 0)
 
             // The folders on the way here, each showing which way the trail goes.
             Repeater {

@@ -76,9 +76,35 @@ Rectangle {
     // picture.
     readonly property int textWidth: Math.round(480 * theme.textScale)
 
-    ColumnLayout {
+    // When the facts don't fit under the picture, they scroll: by the bar,
+    // or by the wheel anywhere but over a model, whose wheel zooms. Dragging
+    // is left to what's inside (a model turns when dragged).
+    Flickable {
+        id: scroller
         anchors.fill: parent
-        anchors.margins: 28
+        clip: true
+        interactive: false
+        contentWidth: width
+        contentHeight: column.height + 56
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: FolioScrollBar { }
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            enabled: scroller.contentHeight > scroller.height
+            onWheel: event => {
+                const step = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 120 * 60
+                scroller.contentY = Math.max(0, Math.min(scroller.contentHeight - scroller.height, scroller.contentY - step))
+            }
+        }
+
+    ColumnLayout {
+        id: column
+        x: 28
+        y: 28
+        width: scroller.width - 56
+        // Its own height while everything fits, the picture shrinking first
+        // (to its least); taller than the pane only once it can't shrink more.
+        height: Math.max(scroller.height - 56, implicitHeight - picture.Layout.preferredHeight + picture.least)
         spacing: 22
         visible: pane.hasItem
 
@@ -87,9 +113,13 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: 120
-            Layout.preferredHeight: Math.round(Math.min(width * 0.75, pane.height * 0.55))
-            Layout.maximumHeight: Math.round(Math.min(width * 0.75, pane.height * 0.55))
+            id: picture
+            // A model gets at least half the pane: it's there to be turned
+            // around, and the facts below scroll instead.
+            readonly property int least: model3d.isModel ? Math.round(pane.height * 0.5) : 120
+            Layout.minimumHeight: least
+            Layout.preferredHeight: Math.max(least, Math.round(Math.min(width * 0.75, pane.height * 0.55)))
+            Layout.maximumHeight: Math.max(least, Math.round(Math.min(width * 0.75, pane.height * 0.55)))
 
             // Moving quickly through files, each shows at once the small
             // thumbnail its row has already made (soft, but instant), and
@@ -546,5 +576,6 @@ Rectangle {
                 FolioText { Layout.rightMargin: 14; text: "⏎"; color: theme.accentForeground }
             }
         }
+    }
     }
 }
